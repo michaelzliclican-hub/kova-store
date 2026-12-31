@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { formatMoney } from '../../core/config/store.config';
+import { STORE_CONFIG, formatMoney } from '../../core/config/store.config';
 import { Product, ProductVariant } from '../../core/models/product.model';
 import { ProductService } from '../../core/services/product.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -9,6 +9,9 @@ import { ToastService } from '../../core/services/toast.service';
   selector: 'app-admin-products',
   standalone: true,
   imports: [FormsModule],
+  host: {
+    '(document:keydown.escape)': 'onEscapeKey()',
+  },
   template: `
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
@@ -101,6 +104,12 @@ import { ToastService } from '../../core/services/toast.service';
                     </button>
                   </td>
                 </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="px-5 py-12 text-center text-sm text-muted">
+                    No products match your search.
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
@@ -109,14 +118,20 @@ import { ToastService } from '../../core/services/toast.service';
 
       <!-- Create/Edit Product Modal -->
       @if (editingProduct(); as draft) {
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-product-modal-title"
+          (keydown.escape)="closeModal()"
+        >
           <div class="fixed inset-0 bg-stone-950/50 backdrop-blur-[2px]" (click)="closeModal()"></div>
           <div class="relative z-10 w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-surface border border-border rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
             <div class="flex items-center justify-between border-b border-border pb-4">
-              <h2 class="font-serif text-2xl text-ink">
+              <h2 id="admin-product-modal-title" class="font-serif text-2xl text-ink">
                 {{ isCreating() ? 'New Product' : 'Edit Product' }}
               </h2>
-              <button type="button" (click)="closeModal()" class="text-muted hover:text-ink cursor-pointer">✕</button>
+              <button type="button" (click)="closeModal()" aria-label="Close modal" class="text-muted hover:text-ink cursor-pointer">✕</button>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -143,7 +158,7 @@ import { ToastService } from '../../core/services/toast.service';
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-muted mb-1">Base Price (USD)</label>
+                <label class="block text-xs font-medium text-muted mb-1">Base Price ({{ currencyCode }})</label>
                 <input
                   type="number"
                   min="1"
@@ -243,7 +258,8 @@ import { ToastService } from '../../core/services/toast.service';
                     <button
                       type="button"
                       (click)="removeVariantRow(idx)"
-                      class="col-span-1 text-center text-xs text-red-600 hover:font-bold cursor-pointer"
+                      [disabled]="draft.variants.length <= 1"
+                      class="col-span-1 text-center text-xs text-red-600 hover:font-bold cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                       aria-label="Remove variant"
                     >
                       ✕
@@ -281,6 +297,7 @@ export class AdminProductsComponent {
 
   readonly Math = Math;
   readonly formatMoney = formatMoney;
+  readonly currencyCode = STORE_CONFIG.currencyCode;
   readonly search = signal('');
   readonly editingProduct = signal<Product | null>(null);
   readonly isCreating = signal(false);
@@ -375,24 +392,67 @@ export class AdminProductsComponent {
   async saveDraft(): Promise<void> {
     const draft = this.editingProduct();
     if (!draft) return;
-    if (!draft.name.trim()) {
+
+    draft.name = draft.name.trim();
+    if (!draft.name) {
       this.toast.show('Product name is required', 'error');
       return;
     }
 
-    draft.slug = this.isCreating()
-      ? this.productService.slugify(draft.name)
-      : draft.slug || this.productService.slugify(draft.name);
+    if (!Number.isFinite(draft.basePriceCents) || draft.basePriceCents <= 0) {
+      this.toast.show('Base price must be a valid amount greater than 0', 'error');
+      return;
+    }
+
+    if (draft.variants.length === 0) {
+      this.toast.show('At least one variant is required', 'error');
+      return;
+    }
+
+    for (let i = 0; i < draft.variants.length; i++) {
+      const v = draft.variants[i];
+      const sku = (v.sku ?? '').trim();
+      const size = (v.size ?? '').trim();
+      const colorName = (v.colorName ?? '').trim();
+      const rawStock = v.stockQuantity as unknown;
+      const stockNum =
+        rawStock === null || rawStock === undefined || rawStock === ''
+          ? NaN
+          : Number(rawStock);
+
+      if (!sku || !size || !colorName) {
+        this.toast.show(
+          `Variant #${i + 1} requires a non-empty SKU, size, and color`,
+          'error'
+        );
+        return;
+      }
+
+      if (!Number.isFinite(stockNum) || !Number.isInteger(stockNum) || stockNum < 0) {
+        this.toast.show(
+          `Variant #${i + 1} stock must be a whole number of 0 or more`,
+          'error'
+        );
+        return;
+      }
+
+      v.sku = sku;
+      v.size = size;
+      v.colorName = colorName;
+      v.stockQuantity = stockNum;
+      v.priceCents = draft.basePriceCents;
+    }
+
+    if (this.isCreating() || !draft.slug) {
+      const baseSlug = this.productService.slugify(draft.name) || draft.id;
+      draft.slug = this.generateUniqueSlug(baseSlug, draft.id);
+    }
 
     if (this.primaryImageUrl.trim()) {
       draft.images = [
         this.primaryImageUrl.trim(),
         ...draft.images.slice(1),
       ];
-    }
-
-    for (const v of draft.variants) {
-      v.priceCents = draft.basePriceCents;
     }
 
     const res = await this.productService.saveProduct(draft);
@@ -417,7 +477,29 @@ export class AdminProductsComponent {
     }
   }
 
+  onEscapeKey(): void {
+    if (this.editingProduct()) {
+      this.closeModal();
+    }
+  }
+
   closeModal(): void {
     this.editingProduct.set(null);
+  }
+
+  private generateUniqueSlug(baseSlug: string, excludeProductId: string): string {
+    const existingSlugs = new Set(
+      this.productService
+        .products()
+        .filter((p) => p.id !== excludeProductId)
+        .map((p) => p.slug)
+    );
+    if (!existingSlugs.has(baseSlug)) return baseSlug;
+
+    let suffix = 2;
+    while (existingSlugs.has(`${baseSlug}-${suffix}`)) {
+      suffix++;
+    }
+    return `${baseSlug}-${suffix}`;
   }
 }

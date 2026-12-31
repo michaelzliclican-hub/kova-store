@@ -180,6 +180,10 @@ export class OrderService {
     shippingAddress: ShippingAddress;
     items: CartItem[];
   }): Promise<{ order?: Order; stripeCheckoutUrl?: string; error?: string }> {
+    if (params.items.length === 0) {
+      return { error: 'Your shopping bag is empty.' };
+    }
+
     const subtotalCents = params.items.reduce(
       (sum, item) => sum + item.unitPriceCents * item.quantity,
       0

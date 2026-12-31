@@ -30,4 +30,17 @@ describe('ProductService', () => {
     const updated = service.getBySlug('heavyweight-boxy-studio-tee')!.variants[0];
     expect(updated.stockQuantity).toBe(initialStock - 2);
   });
+
+  it('persists an intentionally empty catalog across reload in Demo Mode', async () => {
+    const ids = service.products().map((p) => p.id);
+    for (const id of ids) {
+      await service.deleteProduct(id);
+    }
+
+    expect(service.products().length).toBe(0);
+    expect(localStorage.getItem('kova_demo_products_v1')).toBe('[]');
+
+    await service.loadCatalog();
+    expect(service.products().length).toBe(0);
+  });
 });

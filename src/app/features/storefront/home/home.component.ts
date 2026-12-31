@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { STORE_CONFIG, formatMoney } from '../../../core/config/store.config';
 import { ProductService } from '../../../core/services/product.service';
 import { ProductCardComponent } from '../../../shared/components/product-card.component';
 
@@ -105,7 +106,7 @@ import { ProductCardComponent } from '../../../shared/components/product-card.co
         <div class="space-y-1.5">
           <h3 class="text-sm font-semibold text-ink">Complimentary Shipping</h3>
           <p class="text-sm text-muted leading-relaxed">
-            Free tracked express delivery on all orders over $150, dispatched within 24 hours.
+            Free tracked express delivery on all orders over {{ freeShippingThreshold }}, dispatched within 24 hours.
           </p>
         </div>
         <div class="space-y-1.5">
@@ -126,4 +127,5 @@ import { ProductCardComponent } from '../../../shared/components/product-card.co
 })
 export class HomeComponent {
   readonly productService = inject(ProductService);
+  readonly freeShippingThreshold = formatMoney(STORE_CONFIG.freeShippingThresholdCents);
 }

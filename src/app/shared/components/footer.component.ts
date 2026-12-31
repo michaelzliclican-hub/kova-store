@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { STORE_CONFIG } from '../../core/config/store.config';
+import { STORE_CONFIG, formatMoney } from '../../core/config/store.config';
 
 @Component({
   selector: 'app-footer',
@@ -42,7 +42,7 @@ import { STORE_CONFIG } from '../../core/config/store.config';
       <div class="border-t border-border py-5 px-4 sm:px-6 lg:px-8">
         <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted">
           <span>© 2026 {{ config.brandName }}. All rights reserved.</span>
-          <span>Free shipping on orders over $150 · 30-day returns</span>
+          <span>Free shipping on orders over {{ formatMoney(config.freeShippingThresholdCents) }} · 30-day returns</span>
         </div>
       </div>
     </footer>
@@ -50,4 +50,5 @@ import { STORE_CONFIG } from '../../core/config/store.config';
 })
 export class FooterComponent {
   readonly config = STORE_CONFIG;
+  readonly formatMoney = formatMoney;
 }

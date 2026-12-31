@@ -49,7 +49,7 @@ export class ProductService {
     try {
       if (this.supabase.isDemoMode()) {
         const stored = this.readDemoProducts();
-        if (stored && stored.length > 0) {
+        if (stored !== null) {
           this._products.set(stored);
         } else {
           const initial = structuredClone(SEED_PRODUCTS);

@@ -17,7 +17,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
             <a
               routerLink="/admin"
-              routerLinkActive="bg-stone-900 text-white"
+              routerLinkActive="bg-stone-900 !text-white hover:!bg-stone-800"
               [routerLinkActiveOptions]="{ exact: true }"
               class="block px-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-stone-100 transition-colors"
             >
@@ -25,14 +25,14 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
             </a>
             <a
               routerLink="/admin/products"
-              routerLinkActive="bg-stone-900 text-white"
+              routerLinkActive="bg-stone-900 !text-white hover:!bg-stone-800"
               class="block px-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-stone-100 transition-colors"
             >
               Products & Variants
             </a>
             <a
               routerLink="/admin/orders"
-              routerLinkActive="bg-stone-900 text-white"
+              routerLinkActive="bg-stone-900 !text-white hover:!bg-stone-800"
               class="block px-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-stone-100 transition-colors"
             >
               Orders

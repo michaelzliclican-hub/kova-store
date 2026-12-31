@@ -58,6 +58,9 @@ import { ToastService } from '../../core/services/toast.service';
                   placeholder="you@example.com"
                   class="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:outline-none focus:border-stone-900"
                 />
+                @if (form.controls.email.invalid && form.controls.email.touched) {
+                  <p class="mt-1 text-xs text-red-600">Please enter a valid email address.</p>
+                }
               </div>
             </section>
 
@@ -76,6 +79,9 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="Alex Rivera"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:outline-none focus:border-stone-900"
                   />
+                  @if (form.controls.fullName.invalid && form.controls.fullName.touched) {
+                    <p class="mt-1 text-xs text-red-600">Full name is required.</p>
+                  }
                 </div>
 
                 <div class="sm:col-span-2">
@@ -86,6 +92,9 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="420 Mercer Street, Apt 4B"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:outline-none focus:border-stone-900"
                   />
+                  @if (form.controls.line1.invalid && form.controls.line1.touched) {
+                    <p class="mt-1 text-xs text-red-600">Street address is required.</p>
+                  }
                 </div>
 
                 <div>
@@ -96,6 +105,9 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="New York"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:outline-none focus:border-stone-900"
                   />
+                  @if (form.controls.city.invalid && form.controls.city.touched) {
+                    <p class="mt-1 text-xs text-red-600">City is required.</p>
+                  }
                 </div>
 
                 <div>
@@ -106,6 +118,9 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="NY"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:outline-none focus:border-stone-900"
                   />
+                  @if (form.controls.state.invalid && form.controls.state.touched) {
+                    <p class="mt-1 text-xs text-red-600">State or region is required.</p>
+                  }
                 </div>
 
                 <div>
@@ -116,6 +131,9 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="10013"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:outline-none focus:border-stone-900"
                   />
+                  @if (form.controls.postalCode.invalid && form.controls.postalCode.touched) {
+                    <p class="mt-1 text-xs text-red-600">Postal code is required.</p>
+                  }
                 </div>
 
                 <div>
@@ -126,6 +144,9 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="United States"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:outline-none focus:border-stone-900"
                   />
+                  @if (form.controls.country.invalid && form.controls.country.touched) {
+                    <p class="mt-1 text-xs text-red-600">Country is required.</p>
+                  }
                 </div>
               </div>
             </section>
@@ -238,32 +259,37 @@ export class CheckoutComponent {
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
+  private readonly nonWhitespace = Validators.pattern(/\S/);
+
   readonly form = this.fb.nonNullable.group({
     email: [this.auth.currentUser()?.email ?? '', [Validators.required, Validators.email]],
-    fullName: [this.auth.currentUser()?.fullName ?? '', [Validators.required]],
-    line1: ['', [Validators.required]],
-    city: ['', [Validators.required]],
-    state: ['', [Validators.required]],
-    postalCode: ['', [Validators.required]],
-    country: ['United States', [Validators.required]],
+    fullName: [this.auth.currentUser()?.fullName ?? '', [Validators.required, this.nonWhitespace]],
+    line1: ['', [Validators.required, this.nonWhitespace]],
+    city: ['', [Validators.required, this.nonWhitespace]],
+    state: ['', [Validators.required, this.nonWhitespace]],
+    postalCode: ['', [Validators.required, this.nonWhitespace]],
+    country: ['United States', [Validators.required, this.nonWhitespace]],
   });
 
   async submitOrder(): Promise<void> {
-    if (this.form.invalid || this.submitting()) return;
+    if (this.form.invalid || this.submitting()) {
+      this.form.markAllAsTouched();
+      return;
+    }
     this.submitting.set(true);
     this.errorMessage.set(null);
 
     try {
       const value = this.form.getRawValue();
       const result = await this.orders.createCheckoutOrder({
-        customerEmail: value.email,
+        customerEmail: value.email.trim(),
         shippingAddress: {
-          fullName: value.fullName,
-          line1: value.line1,
-          city: value.city,
-          state: value.state,
-          postalCode: value.postalCode,
-          country: value.country,
+          fullName: value.fullName.trim(),
+          line1: value.line1.trim(),
+          city: value.city.trim(),
+          state: value.state.trim(),
+          postalCode: value.postalCode.trim(),
+          country: value.country.trim(),
         },
         items: this.cart.items(),
       });
@@ -283,6 +309,12 @@ export class CheckoutComponent {
         this.toast.show(`Order ${result.order.orderNumber} confirmed!`, 'success');
         await this.router.navigate(['/order-confirmation', result.order.id]);
       }
+    } catch (err) {
+      this.errorMessage.set(
+        err instanceof Error
+          ? err.message
+          : 'Unable to complete checkout right now. Please try again.'
+      );
     } finally {
       this.submitting.set(false);
     }

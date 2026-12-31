@@ -41,3 +41,12 @@ In Demo Mode you get:
 ## Customizing Your Brand
 
 Edit `src/app/core/config/store.config.ts` to change the brand name, currency symbol/code, flat shipping rate, and free-shipping threshold.
+
+## Deployment
+
+This app builds a static Angular SPA to `dist/kova-store/browser` with SPA fallback routing preconfigured for:
+
+- **Vercel** (`vercel.json`): Import the repository — Vercel auto-detects `npm run build` and `dist/kova-store/browser`.
+- **Cloudflare Pages** (`public/_redirects`): Set Build command to `npm run build` and Build output directory to `dist/kova-store/browser`.
+- **Netlify** (`netlify.toml`): Connect the repository — Netlify reads build command, publish directory, and SPA redirect rules automatically.
+

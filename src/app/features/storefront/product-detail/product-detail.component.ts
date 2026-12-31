@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { formatMoney } from '../../../core/config/store.config';
+import { STORE_CONFIG, formatMoney } from '../../../core/config/store.config';
 import { CartService } from '../../../core/services/cart.service';
 import { ProductService } from '../../../core/services/product.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -171,7 +171,7 @@ import { ProductCardComponent } from '../../../shared/components/product-card.co
 
               @if (selectedVariant()) {
                 <p class="text-[11px] text-center text-muted">
-                  SKU: {{ selectedVariant()!.sku }} · Free shipping on orders over $150
+                  SKU: {{ selectedVariant()!.sku }} · Free shipping on orders over {{ freeShippingThreshold }}
                 </p>
               }
             </div>
@@ -217,12 +217,16 @@ export class ProductDetailComponent {
   private readonly toast = inject(ToastService);
 
   readonly formatMoney = formatMoney;
+  readonly freeShippingThreshold = formatMoney(STORE_CONFIG.freeShippingThresholdCents);
   readonly slug = signal<string>('');
   readonly activeImageIndex = signal<number>(0);
   readonly selectedColor = signal<string>('');
   readonly selectedSize = signal<string>('');
 
-  readonly product = computed(() => this.productService.getBySlug(this.slug()));
+  readonly product = computed(() => {
+    const p = this.productService.getBySlug(this.slug());
+    return p?.isActive ? p : undefined;
+  });
 
   readonly activeImage = computed(() => {
     const p = this.product();
@@ -267,6 +271,8 @@ export class ProductDetailComponent {
     this.route.paramMap.subscribe((params) => {
       this.slug.set(params.get('slug') ?? '');
       this.activeImageIndex.set(0);
+      this.selectedColor.set('');
+      this.selectedSize.set('');
     });
 
     effect(() => {
@@ -279,7 +285,11 @@ export class ProductDetailComponent {
       const matchingVariants = p.variants.filter(
         (v) => v.colorName === this.selectedColor()
       );
-      if (!matchingVariants.some((v) => v.size === this.selectedSize())) {
+      if (
+        !matchingVariants.some(
+          (v) => v.size === this.selectedSize() && v.stockQuantity > 0
+        )
+      ) {
         const pick =
           matchingVariants.find((v) => v.stockQuantity > 0) ?? matchingVariants[0];
         if (pick) this.selectedSize.set(pick.size);
